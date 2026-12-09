@@ -1,8 +1,6 @@
 # Futurehome
 
-Hub domotique norvégien
-
-_Intégration Futurehome pour Gladys Assistant._
+Control a Futurehome hub (Norwegian smart-home hub) from Gladys Assistant, through its local API (FIMP over MQTT).
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 
