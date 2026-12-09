@@ -1,153 +1,276 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Device mapping: Futurehome FIMP services -> Gladys features.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// Unlike a fixed catalog, the devices come from the hub inventory. Each FIMP
+// service of a device that Gladys can represent becomes one feature (or two,
+// for a dimmer and an electricity meter), described by a SERVICES entry:
+//   - features(): the feature blueprints of the service;
+//   - each blueprint has `read(message)` (FIMP event -> Gladys value, or
+//     undefined when the message is not for it) and, for a controllable one,
+//     `command(value)` (Gladys value -> FIMP command).
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import {
+  DEVICE_FEATURE_CATEGORIES as CATEGORY,
+  DEVICE_FEATURE_TYPES as TYPE,
+  DEVICE_FEATURE_UNITS as UNIT,
+} from '@gladysassistant/integration-sdk';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const isBoolean = (message) => (typeof message.val === 'boolean' ? message.val : undefined);
+const toBinary = (message) => {
+  const value = isBoolean(message);
+  return value === undefined ? undefined : value ? 1 : 0;
+};
+const toNumber = (message) => {
+  const value = Number(message.val);
+  return message.val === null || !Number.isFinite(value) ? undefined : value;
+};
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+// Futurehome reports °C by default; convert the rare °F report.
+const toCelsius = (message) => {
+  const value = toNumber(message);
+  if (value === undefined) return undefined;
+  const converted = message.props?.unit === 'F' ? ((value - 32) * 5) / 9 : value;
+  return Math.round(converted * 10) / 10;
+};
+
+const sensor = (key, name, category, type, unit, min, max) => ({
+  key,
+  name,
+  category,
+  type,
+  unit,
+  min,
+  max,
+  read_only: true,
+  has_feedback: false,
+});
+
+const binarySensor = (name, category, eventType) => ({
+  features: () => [
+    {
+      ...sensor('state', name, category, TYPE.SENSOR.BINARY, undefined, 0, 1),
+      read: (message) => (message.type === eventType ? toBinary(message) : undefined),
+    },
+  ],
+});
+
+export const SERVICES = {
+  out_bin_switch: {
+    features: () => [
+      {
+        key: 'state',
+        name: 'On/Off',
+        category: CATEGORY.SWITCH,
+        type: TYPE.SWITCH.BINARY,
+        min: 0,
+        max: 1,
+        read_only: false,
+        has_feedback: true,
+        read: (message) => (message.type === 'evt.binary.report' ? toBinary(message) : undefined),
+        command: (value) => ({ type: 'cmd.binary.set', valType: 'bool', val: value === 1 }),
+      },
+    ],
+  },
+  out_lvl_switch: {
+    features: () => [
+      {
+        key: 'state',
+        name: 'On/Off',
+        category: CATEGORY.LIGHT,
+        type: TYPE.LIGHT.BINARY,
+        min: 0,
+        max: 1,
+        read_only: false,
+        has_feedback: true,
+        // A dimmer reports its level: any level above zero means "on".
+        read: (message) => {
+          if (message.type === 'evt.binary.report') return toBinary(message);
+          if (message.type === 'evt.lvl.report') {
+            const level = toNumber(message);
+            return level === undefined ? undefined : level > 0 ? 1 : 0;
+          }
+          return undefined;
+        },
+        command: (value) => ({ type: 'cmd.binary.set', valType: 'bool', val: value === 1 }),
+      },
+      {
+        key: 'level',
+        name: 'Brightness',
+        category: CATEGORY.LIGHT,
+        type: TYPE.LIGHT.BRIGHTNESS,
+        unit: UNIT.PERCENT,
+        min: 0,
+        max: 100,
+        read_only: false,
+        has_feedback: true,
+        read: (message) => (message.type === 'evt.lvl.report' ? toNumber(message) : undefined),
+        command: (value) => ({
+          type: 'cmd.lvl.set',
+          valType: 'int',
+          val: Math.max(0, Math.min(100, Math.round(value))),
+        }),
+      },
+    ],
+  },
+  sensor_temp: {
+    features: () => [
+      {
+        ...sensor(
+          'temperature',
+          'Temperature',
+          CATEGORY.TEMPERATURE_SENSOR,
+          TYPE.SENSOR.DECIMAL,
+          UNIT.CELSIUS,
+          -50,
+          100,
+        ),
+        read: (message) => (message.type === 'evt.sensor.report' ? toCelsius(message) : undefined),
+      },
+    ],
+  },
+  sensor_humid: {
+    features: () => [
+      {
+        ...sensor(
+          'humidity',
+          'Humidity',
+          CATEGORY.HUMIDITY_SENSOR,
+          TYPE.SENSOR.DECIMAL,
+          UNIT.PERCENT,
+          0,
+          100,
+        ),
+        read: (message) => (message.type === 'evt.sensor.report' ? toNumber(message) : undefined),
+      },
+    ],
+  },
+  sensor_lumin: {
+    features: () => [
+      {
+        ...sensor(
+          'luminance',
+          'Luminance',
+          CATEGORY.LIGHT_SENSOR,
+          TYPE.SENSOR.DECIMAL,
+          UNIT.LUX,
+          0,
+          100000,
+        ),
+        read: (message) => (message.type === 'evt.sensor.report' ? toNumber(message) : undefined),
+      },
+    ],
+  },
+  sensor_presence: binarySensor('Motion', CATEGORY.MOTION_SENSOR, 'evt.presence.report'),
+  sensor_contact: binarySensor('Opening', CATEGORY.OPENING_SENSOR, 'evt.open.report'),
+  meter_elec: {
+    features: () => [
+      {
+        ...sensor(
+          'power',
+          'Power',
+          CATEGORY.ENERGY_SENSOR,
+          TYPE.ENERGY_SENSOR.POWER,
+          UNIT.WATT,
+          0,
+          100000,
+        ),
+        read: (message) =>
+          message.type === 'evt.meter.report' && message.props?.unit === 'W'
+            ? toNumber(message)
+            : undefined,
+      },
+      {
+        ...sensor(
+          'energy',
+          'Energy',
+          CATEGORY.ENERGY_SENSOR,
+          TYPE.ENERGY_SENSOR.ENERGY,
+          UNIT.KILOWATT_HOUR,
+          0,
+          100000000,
+        ),
+        read: (message) =>
+          message.type === 'evt.meter.report' && message.props?.unit === 'kWh'
+            ? toNumber(message)
+            : undefined,
+      },
+    ],
+  },
+  battery: {
+    features: () => [
+      {
+        ...sensor(
+          'battery',
+          'Battery',
+          CATEGORY.BATTERY,
+          TYPE.BATTERY.INTEGER,
+          UNIT.PERCENT,
+          0,
+          100,
+        ),
+        read: (message) => (message.type === 'evt.lvl.report' ? toNumber(message) : undefined),
+      },
+    ],
+  },
+};
+
+/** Services that raise alarms (smoke, water leak, burglar...): `alarm_*`. */
+export const isAlarmService = (name) => name.startsWith('alarm_');
 
 /**
- * Build the discovery payload for Gladys (all devices).
+ * Turn the inventory devices into the Gladys discovery payload and a routing
+ * table (service address -> the features it feeds).
+ * @returns {{ devices: object[], routes: Map<string, object[]>, features: Map<string, object> }}
  */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
+export function mapInventory(gladys, inventoryDevices) {
+  const devices = [];
+  const routes = new Map(); // service address -> [{ externalId, blueprint, device }]
+  const features = new Map(); // feature external_id -> { serviceAddr, blueprint }
+  const alarms = new Map(); // service address -> { deviceExternalId, alarm }
 
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
-
-// Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
-const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
-
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
-      return false;
+  for (const inventoryDevice of inventoryDevices) {
+    const ids = gladys.externalIds('device', inventoryDevice.platformId);
+    const deviceFeatures = [];
+    for (const service of inventoryDevice.services) {
+      if (isAlarmService(service.name)) {
+        alarms.set(service.addr, { deviceExternalId: ids.device, alarm: service.name });
+        continue;
+      }
+      const mapper = SERVICES[service.name];
+      if (!mapper) continue;
+      for (const blueprint of mapper.features()) {
+        const externalId = ids.feature(`${service.name}-${service.sub}-${blueprint.key}`);
+        const published = Object.fromEntries(
+          Object.entries(blueprint).filter(([name]) => !['read', 'command', 'key'].includes(name)),
+        );
+        deviceFeatures.push({
+          ...published,
+          external_id: externalId,
+          keep_history: true,
+        });
+        features.set(externalId, {
+          serviceAddr: service.addr,
+          serviceName: service.name,
+          blueprint,
+        });
+        if (!routes.has(service.addr)) routes.set(service.addr, []);
+        routes.get(service.addr).push({
+          externalId,
+          blueprint,
+          deviceExternalId: ids.device,
+          serviceName: service.name,
+        });
+      }
     }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
-    if (
-      lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
-    ) {
-      return false;
+    // A device with nothing Gladys can represent is not published.
+    if (deviceFeatures.length > 0) {
+      devices.push({
+        name: inventoryDevice.name,
+        external_id: ids.device,
+        features: deviceFeatures,
+      });
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
-    return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
-  }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
-  };
+  return { devices, routes, features, alarms };
 }

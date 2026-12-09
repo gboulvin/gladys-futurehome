@@ -3,176 +3,433 @@
   "type": "device",
   "name": "Futurehome",
   "description": {
-    "en": "Hub domotique norvégien",
-    "fr": "Intégration Futurehome pour Gladys Assistant.",
-    "de": "Futurehome-Integration für Gladys Assistant.",
-    "es": "Integración de Futurehome para Gladys Assistant."
+    "en": "Control your Futurehome hub: lights, plugs, sensors and house mode",
+    "fr": "Pilotez votre hub Futurehome : lampes, prises, capteurs et mode de la maison",
+    "de": "Steuern Sie Ihren Futurehome-Hub: Lampen, Steckdosen, Sensoren und Hausmodus",
+    "es": "Controle su hub Futurehome: luces, enchufes, sensores y modo de la casa"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-futurehome:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-futurehome/main/cover.png",
   "categories": ["protocols"],
-  "transports": ["local", "cloud"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration talks to your Futurehome hub on your home network. In the Futurehome app, enable the local API (Settings > Local API), then enter the hub address (IP or name), and the credentials the app shows if any.",
+        "fr": "L'intégration parle à votre hub Futurehome sur le réseau de la maison. Dans l'application Futurehome, activez l'API locale (Paramètres > API locale), puis saisissez l'adresse du hub (IP ou nom) et, s'il y en a, les identifiants affichés par l'application.",
+        "de": "Die Integration spricht im Heimnetz mit Ihrem Futurehome-Hub. Aktivieren Sie in der Futurehome-App die lokale API (Einstellungen > Lokale API) und geben Sie die Hub-Adresse (IP oder Name) sowie ggf. die angezeigten Zugangsdaten ein.",
+        "es": "La integración habla con su hub Futurehome en la red doméstica. En la app Futurehome active la API local (Ajustes > API local) e introduzca la dirección del hub (IP o nombre) y, si los hay, las credenciales que muestra la app."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://support.futurehome.no",
+          "label": {
+            "en": "Futurehome support",
+            "fr": "Support Futurehome",
+            "de": "Futurehome-Support",
+            "es": "Soporte de Futurehome"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Hub address",
+        "fr": "Adresse du hub",
+        "de": "Hub-Adresse",
+        "es": "Dirección del hub"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "IP address or name of the hub on your network.",
+        "fr": "Adresse IP ou nom du hub sur votre réseau.",
+        "de": "IP-Adresse oder Name des Hubs in Ihrem Netzwerk.",
+        "es": "Dirección IP o nombre del hub en su red."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "placeholder": {
+        "en": "e.g. 192.168.1.50",
+        "fr": "ex. 192.168.1.50",
+        "de": "z. B. 192.168.1.50",
+        "es": "p. ej. 192.168.1.50"
+      },
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
+      "key": "port",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "MQTT port",
+        "fr": "Port MQTT",
+        "de": "MQTT-Port",
+        "es": "Puerto MQTT"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Port of the local API of the hub (1884 by default).",
+        "fr": "Port de l'API locale du hub (1884 par défaut).",
+        "de": "Port der lokalen API des Hubs (standardmäßig 1884).",
+        "es": "Puerto de la API local del hub (1884 por defecto)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 1884,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "User name",
+        "fr": "Nom d'utilisateur",
+        "de": "Benutzername",
+        "es": "Usuario"
+      },
+      "description": {
+        "en": "Leave empty if the local API needs no login.",
+        "fr": "Laissez vide si l'API locale n'exige pas d'identifiant.",
+        "de": "Leer lassen, wenn die lokale API keine Anmeldung verlangt.",
+        "es": "Déjelo vacío si la API local no pide usuario."
+      },
+      "required": false
+    },
+    {
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
+      },
+      "required": false
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection to the hub",
+        "fr": "Tester la connexion au hub",
+        "de": "Verbindung zum Hub testen",
+        "es": "Probar la conexión con el hub"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
       "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "label": {
+        "en": "Motion detected",
+        "fr": "Mouvement détecté",
+        "de": "Bewegung erkannt",
+        "es": "Movimiento detectado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A Futurehome presence sensor detected a movement.",
+        "fr": "Un détecteur de présence Futurehome a détecté un mouvement.",
+        "de": "Ein Futurehome-Präsenzsensor hat eine Bewegung erkannt.",
+        "es": "Un sensor de presencia Futurehome detectó un movimiento."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
+          "label": {
+            "en": "Sensor",
+            "fr": "Détecteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          }
+        }
+      ],
+      "variables": [
         {
-          "key": "target",
+          "key": "device",
+          "type": "string",
+          "label": {
+            "en": "Sensor",
+            "fr": "Détecteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          }
+        }
+      ]
+    },
+    {
+      "key": "house_mode_changed",
+      "label": {
+        "en": "House mode changed",
+        "fr": "Mode de la maison modifié",
+        "de": "Hausmodus geändert",
+        "es": "Modo de la casa cambiado"
+      },
+      "description": {
+        "en": "The mode of the house changed (home, away, sleep, vacation).",
+        "fr": "Le mode de la maison a changé (maison, absent, nuit, vacances).",
+        "de": "Der Hausmodus hat sich geändert (Zuhause, Abwesend, Schlafen, Urlaub).",
+        "es": "El modo de la casa cambió (en casa, fuera, dormir, vacaciones)."
+      },
+      "fields": [
+        {
+          "key": "mode",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Mode",
+            "fr": "Mode",
+            "de": "Modus",
+            "es": "Modo"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "home",
+              "label": {
+                "en": "Home",
+                "fr": "Maison",
+                "de": "Zuhause",
+                "es": "En casa"
+              }
+            },
+            {
+              "value": "away",
+              "label": {
+                "en": "Away",
+                "fr": "Absent",
+                "de": "Abwesend",
+                "es": "Fuera"
+              }
+            },
+            {
+              "value": "sleep",
+              "label": {
+                "en": "Sleep",
+                "fr": "Nuit",
+                "de": "Schlafen",
+                "es": "Dormir"
+              }
+            },
+            {
+              "value": "vacation",
+              "label": {
+                "en": "Vacation",
+                "fr": "Vacances",
+                "de": "Urlaub",
+                "es": "Vacaciones"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "mode",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "New mode",
+            "fr": "Nouveau mode",
+            "de": "Neuer Modus",
+            "es": "Nuevo modo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "alarm_triggered",
+      "label": {
+        "en": "Alarm triggered",
+        "fr": "Alarme déclenchée",
+        "de": "Alarm ausgelöst",
+        "es": "Alarma activada"
+      },
+      "description": {
+        "en": "A Futurehome device raised an alarm (smoke, water leak, burglar...).",
+        "fr": "Un appareil Futurehome a déclenché une alarme (fumée, fuite, intrusion...).",
+        "de": "Ein Futurehome-Gerät hat Alarm ausgelöst (Rauch, Wasser, Einbruch ...).",
+        "es": "Un dispositivo Futurehome activó una alarma (humo, fuga, intrusión...)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "device",
+          "type": "string",
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          }
+        },
+        {
+          "key": "alarm",
+          "type": "string",
+          "label": {
+            "en": "Alarm type",
+            "fr": "Type d'alarme",
+            "de": "Alarmtyp",
+            "es": "Tipo de alarma"
+          }
+        },
+        {
+          "key": "event",
+          "type": "string",
+          "label": {
+            "en": "Event",
+            "fr": "Évènement",
+            "de": "Ereignis",
+            "es": "Evento"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "set_house_mode",
+      "label": {
+        "en": "Set the house mode",
+        "fr": "Changer le mode de la maison",
+        "de": "Hausmodus ändern",
+        "es": "Cambiar el modo de la casa"
+      },
       "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+        "en": "Switch the Futurehome house mode.",
+        "fr": "Change le mode de la maison Futurehome.",
+        "de": "Schaltet den Futurehome-Hausmodus um.",
+        "es": "Cambia el modo de la casa Futurehome."
       },
       "timeout_seconds": 15,
       "fields": [
         {
-          "key": "device",
+          "key": "mode",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "Mode",
+            "fr": "Mode",
+            "de": "Modus",
+            "es": "Modo"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": "home",
+              "label": {
+                "en": "Home",
+                "fr": "Maison",
+                "de": "Zuhause",
+                "es": "En casa"
+              }
+            },
+            {
+              "value": "away",
+              "label": {
+                "en": "Away",
+                "fr": "Absent",
+                "de": "Abwesend",
+                "es": "Fuera"
+              }
+            },
+            {
+              "value": "sleep",
+              "label": {
+                "en": "Sleep",
+                "fr": "Nuit",
+                "de": "Schlafen",
+                "es": "Dormir"
+              }
+            },
+            {
+              "value": "vacation",
+              "label": {
+                "en": "Vacation",
+                "fr": "Vacances",
+                "de": "Urlaub",
+                "es": "Vacaciones"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Mode set",
+            "fr": "Mode appliqué",
+            "de": "Gesetzter Modus",
+            "es": "Modo aplicado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh_devices",
+      "label": {
+        "en": "Refresh the hub devices",
+        "fr": "Rafraîchir les appareils du hub",
+        "de": "Hub-Geräte aktualisieren",
+        "es": "Actualizar los dispositivos del hub"
+      },
+      "description": {
+        "en": "Read the devices of the hub again (after a pairing).",
+        "fr": "Relit les appareils du hub (après un appairage).",
+        "de": "Liest die Geräte des Hubs erneut (nach dem Koppeln).",
+        "es": "Vuelve a leer los dispositivos del hub (tras un emparejamiento)."
+      },
+      "timeout_seconds": 15,
+      "outputs": [
+        {
+          "key": "devices",
+          "type": "number",
+          "label": {
+            "en": "Devices found",
+            "fr": "Appareils trouvés",
+            "de": "Gefundene Geräte",
+            "es": "Dispositivos encontrados"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "hub_status",
+      "label": {
+        "en": "Futurehome hub",
+        "fr": "Hub Futurehome",
+        "de": "Futurehome-Hub",
+        "es": "Hub Futurehome"
       },
-      "icon": "activity",
+      "description": {
+        "en": "Hub connection, house mode and buttons to change it.",
+        "fr": "Connexion du hub, mode de la maison et boutons pour le changer.",
+        "de": "Hub-Verbindung, Hausmodus und Schaltflächen zum Ändern.",
+        "es": "Conexión del hub, modo de la casa y botones para cambiarlo."
+      },
+      "icon": "home",
       "action_timeout_seconds": 15
     }
   ]

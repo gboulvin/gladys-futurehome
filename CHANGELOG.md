@@ -13,5 +13,20 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Futurehome integration, created from the Gladys JavaScript template.
+- Connection to the hub's local API (FIMP over MQTT, built-in minimal MQTT client), with automatic reconnection.
+- Devices read from the hub inventory: switches, dimmers, temperature, humidity, luminance, presence and contact sensors, electricity meters, batteries; real-time states and commands.
+- Scene triggers: motion detected, house mode changed, alarm triggered.
+- Scene actions: set the house mode, refresh the hub devices.
+- Dashboard widget: hub connection, house mode, device count and mode buttons.
+- Configuration test button; manifest texts and documentation in English, French, German and Spanish.
+- Futurehome cover image.
+
+### Changed
+
+- The SDK `@gladysassistant/integration-sdk` is already at its latest version (0.16.1).
+
+### Removed
+
+- The template demo code (demo devices, weather example, demo scene entries and widget).
 
 [Unreleased]: https://github.com/gboulvin/gladys-futurehome/commits/main
