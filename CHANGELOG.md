@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Added
 
 - First version of the Futurehome integration, created from the Gladys JavaScript template.
@@ -29,4 +31,5 @@ the notes of the version's GitHub Release.
 
 - The template demo code (demo devices, weather example, demo scene entries and widget).
 
-[Unreleased]: https://github.com/gboulvin/gladys-futurehome/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-futurehome/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-futurehome/releases/tag/v1.1.0
