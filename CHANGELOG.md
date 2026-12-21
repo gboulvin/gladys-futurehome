@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
 ### Changed
 
 - Declared for Norway only (`countries: ["NO"]`): the Gladys catalog of an
@@ -37,5 +39,6 @@ the notes of the version's GitHub Release.
 
 - The template demo code (demo devices, weather example, demo scene entries and widget).
 
-[Unreleased]: https://github.com/gboulvin/gladys-futurehome/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/gboulvin/gladys-futurehome/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/gboulvin/gladys-futurehome/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gboulvin/gladys-futurehome/releases/tag/v1.1.0
